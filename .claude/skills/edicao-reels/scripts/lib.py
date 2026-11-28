@@ -95,6 +95,8 @@ def render_line(runs, gap=None):
         asc, desc = f.getmetrics()
         asc_max = max(asc_max, asc); desc_max = max(desc_max, desc)
         sp = 0 if i == 0 else (gap if gap is not None else font(st.get('fam', 'ms'), st.get('w', 600), st.get('it', False), st['size']).getlength(' '))
+        if i > 0 and (st.get('hl') or runs[i - 1][1].get('hl')):
+            sp += 16  # respiro para o destaque não encostar na palavra vizinha
         parts.append((f, t, w, st, sp))
         total += w + sp
     pad = 18
