@@ -169,8 +169,9 @@ SUB_STYLE = dict(fam='ms', w=600, size=52, color=WHITE)
 class Subtitles(Elem):
     layer = 5
 
-    def __init__(self, words, blocked, y=SUB_Y, maxw=760, maxwords=4):
+    def __init__(self, words, blocked, y=SUB_Y, maxw=760, maxwords=4, hl=None):
         super().__init__(0, 1e9)
+        self.hl = {_norm(k): v for k, v in (hl or {}).items()}
         self.y = y
         self.blocked = blocked  # lista de (t0,t1) sem legenda comum
         self.chunks = []
@@ -209,6 +210,8 @@ class Subtitles(Elem):
                 st = dict(SUB_STYLE)
                 if j >= n_on:
                     st['color'] = (255, 255, 255, 0)
+                elif _norm(wd['w']) in self.hl:
+                    st['hl'] = self.hl[_norm(wd['w'])]  # palavra-chave em destaque
                 runs.append((wd['w'], st))
             img, _ = render_line(runs)
             # sombra discreta para leitura (sem caixa)
@@ -616,7 +619,7 @@ def tax_img(w=300, label='IMPOSTO'):
     return img
 
 
-def steps_fn(items, times, t0, w=880, arrows=True, gapx=50, last_red=True):
+def steps_fn(items, times, t0, w=880, arrows=True, gapx=50, last_red=True, red=None):
     """Linha do tempo em pílulas (recepção → ... ). Itens aparecem nos tempos."""
     f = font('ms', 700, False, 34)
     rows = []
@@ -639,7 +642,7 @@ def steps_fn(items, times, t0, w=880, arrows=True, gapx=50, last_red=True):
                 p = ease((tr - (times[i] - t0)) / 0.3)
                 if p > 0:
                     a = int(255 * p)
-                    last = last_red and i == len(items) - 1
+                    last = (i in red) if red is not None else (last_red and i == len(items) - 1)
                     d.rounded_rectangle([x, y + (1 - p) * 20, x + iw, y + 72 + (1 - p) * 20], radius=36, fill=(RED if last else BLUE) + (a,))
                     draw_text(d, (x + 28, y + 49 + (1 - p) * 20), it.upper(), f, (255, 255, 255, a), 2)
                     if j > 0 or r > 0:
@@ -737,6 +740,12 @@ def render(name, src, elems, zooms, sfx, out, dur=None, preview=None, music=None
         ms = int((t - t_start) * 1000)
         filt.append(f'[{k}:a]aresample=48000,volume={vol * SFX_GAIN:.3f},adelay={ms}|{ms}[s{k}]')
         labels.append(f'[s{k}]'); k += 1
+    if music:
+        mpath, mvol = music
+        inputs += ['-stream_loop', '-1', '-i', mpath]
+        dur = t_end - t_start
+        filt.append(f'[{k}:a]aresample=48000,atrim=0:{dur:.3f},volume={mvol},afade=t=in:d=1.5,afade=t=out:st={max(dur - 2.5, 0):.3f}:d=2.5[m{k}]')
+        labels.append(f'[m{k}]'); k += 1
     filt.append(''.join(labels) + f'amix=inputs={len(labels)}:normalize=0:duration=first,alimiter=limit=0.95[aout]')
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + inputs + ['-i', tmpv, '-filter_complex', ';'.join(filt),
                     '-map', f'{k}:v', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
@@ -761,6 +770,7 @@ def load_words(i):
 def find(words, phrase, after=0.0):
     """Tempo (início, fim) da primeira ocorrência de `phrase` depois de `after`."""
     target = [_norm(x) for x in phrase.split() if _norm(x)]
+    words = [w for w in words if _norm(w['w'])]  # ignora palavras esvaziadas por correções
     nw = [_norm(w['w']) for w in words]
     for i in range(len(words)):
         if words[i]['s'] < after - 0.01:
@@ -904,3 +914,139 @@ def main(num, fname, E, Z, S):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     render(f'v{num}', os.path.join(ROOT, 'src', f'v{num}.mov'), E, Zooms(Z), S, out, preview=pv)
     print(out)
+
+
+# ---------------------------------------------------------------- elementos (dez/2026)
+def fmt_num(v, dec=0):
+    s = f"{v:,.{dec}f}"
+    return s.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def number_fn(title, value, t_count, t0, dec=0, pre='', suf='', sub=None, source=None, w=720, dur=1.0):
+    """Card azul com um número grande que GIRA de 0 até o valor (som: 'count')."""
+    fT = font('ms', 800, False, 26); fS = font('ms', 700, False, 24); fSrc = font('ms', 600, False, 17)
+    h = 70 + 150 + (44 if sub else 0) + (34 if source else 0) + 26
+
+    def fn(tr):
+        img, d = card_base(w, h, tag=False)
+        draw_text(d, ((w - text_w(fT, title.upper(), 4)) / 2, 58), title.upper(), fT, (255, 150, 150), 4)
+        p = ease((tr - (t_count - t0)) / dur) if tr >= t_count - t0 else 0
+        s = pre + fmt_num(value * p, dec) + suf
+        full = pre + fmt_num(value, dec) + suf
+        sz = 140
+        while text_w(font('pf', 700, False, sz), full) > w - 80 and sz > 60:
+            sz -= 4
+        ln, _ = render_line([(s, dict(fam='pf', w=700, size=sz, color=WHITE))])
+        img.alpha_composite(ln, ((w - ln.width) // 2, 74 + (150 - ln.height) // 2))
+        y = 70 + 150
+        if sub:
+            d.text((w / 2, y + 26), sub.upper(), font=fS, fill=(205, 215, 240), anchor='ms'); y += 44
+        if source:
+            d.text((w / 2, y + 22), source.upper(), font=fSrc, fill=(150, 170, 220), anchor='ms')
+        return img
+    return fn, h
+
+
+def replace_fn(olds, new, t_strike, t_new, t0, w=860, title=None):
+    """Impostos que saem (riscados) → imposto que entra (pílula vermelha)."""
+    f = font('ms', 800, False, 34); fT = font('ms', 800, False, 22)
+    h = 230 if title else 190
+
+    def fn(tr):
+        img, d = card_base(w, h, tag=False)
+        y0 = 30
+        if title:
+            draw_text(d, ((w - text_w(fT, title.upper(), 4)) / 2, 54), title.upper(), fT, (205, 215, 240), 4); y0 = 76
+        cy = y0 + 70
+        # esquerda: antigos
+        x = 50
+        for k, o in enumerate(olds):
+            tw = text_w(f, o, 2) + 50
+            d.rounded_rectangle([x, cy - 36, x + tw, cy + 36], radius=36, fill=(255, 255, 255))
+            draw_text(d, (x + 25, cy + 12), o, f, INK, 2)
+            ps = ease((tr - (t_strike - t0) - k * 0.2) / 0.3)
+            if ps > 0:
+                d.line([(x + 10, cy), (x + 10 + (tw - 20) * ps, cy)], fill=RED, width=7)
+            x += tw + 18
+        # seta + novo
+        pn = ease((tr - (t_new - t0)) / 0.3)
+        if pn > 0:
+            a = int(255 * pn)
+            ax = x + 6
+            d.line([(ax, cy), (ax + 46, cy)], fill=(255, 255, 255, a), width=6)
+            d.polygon([(ax + 46, cy - 14), (ax + 64, cy), (ax + 46, cy + 14)], fill=(255, 255, 255, a))
+            nx = ax + 82; tw = text_w(f, new, 2) + 60
+            d.rounded_rectangle([nx, cy - 40, nx + tw, cy + 40], radius=40, fill=RED + (a,))
+            draw_text(d, (nx + 30, cy + 12), new, f, (255, 255, 255, a), 2)
+        return img
+    return fn, h
+
+
+def months_fn(t0, t_draw, t_worst, worst=5, w=860, title='O pior mês'):
+    """12 barras (jan–dez) e a do pior mês acende em vermelho. Valores ilustrativos."""
+    vals = [72, 80, 76, 84, 70, 38, 74, 82, 78, 86, 80, 90]
+    labs = 'JFMAMJJASOND'
+    h = 330
+
+    def fn(tr):
+        img, d = card_base(w, h, tag=False)
+        ln, _ = render_line([(title, dict(fam='pf', w=600, size=46, color=WHITE))])
+        img.alpha_composite(ln, ((w - ln.width) // 2, 14))
+        base = h - 56; bw = 46; gap = (w - 100 - 12 * bw) / 11
+        pw = ease((tr - (t_worst - t0)) / 0.35)
+        for k in range(12):
+            p = ease((tr - (t_draw - t0) - k * 0.06) / 0.3)
+            x = 50 + k * (bw + gap); hh = 160 * vals[k] / 100 * p
+            col = WHITE
+            if k == worst and pw > 0:
+                col = tuple(int(WHITE[c] + (RED[c] - WHITE[c]) * pw) for c in range(3))
+            if hh > 1:
+                d.rounded_rectangle([x, base - hh, x + bw, base], radius=8, fill=col)
+            d.text((x + bw / 2, base + 32), labs[k], font=font('ms', 700, False, 22), fill=WHITE, anchor='ms')
+        if pw > 0:
+            x = 50 + worst * (bw + gap) + bw / 2; a = int(255 * pw)
+            f = font('ms', 800, False, 18); s = 'PIOR MÊS'; tw = text_w(f, s, 2) + 20
+            d.rounded_rectangle([x - tw / 2, base - 160 * vals[worst] / 100 - 46, x + tw / 2, base - 160 * vals[worst] / 100 - 14], radius=8, fill=RED + (a,))
+            draw_text(d, (x - tw / 2 + 10, base - 160 * vals[worst] / 100 - 23), s, f, (255, 255, 255, a), 2)
+        return img
+    return fn, h
+
+
+def _comment_icon(d, cx, cy, r, col, width=7):
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=col, width=width)
+    d.polygon([(cx - r * 0.95, cy + r * 0.45), (cx - r * 1.05, cy + r * 1.08), (cx - r * 0.35, cy + r * 0.93)], fill=col)
+
+
+def _save_icon(d, cx, cy, s, col, width=7):
+    pts = [(cx - s * 0.6, cy - s), (cx + s * 0.6, cy - s), (cx + s * 0.6, cy + s), (cx, cy + s * 0.45), (cx - s * 0.6, cy + s), (cx - s * 0.6, cy - s)]
+    d.line(pts, fill=col, width=width, joint='curve')
+
+
+def icon_pill_img(kind, text, w=None):
+    """Pílula branca com ícone do Instagram (comentário / salvar) + texto. Sem emoji."""
+    f = font('ms', 800, False, 34)
+    tw = text_w(f, text.upper(), 2)
+    w = w or int(tw + 170)
+    h = 110
+    img = Image.new('RGBA', (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, 0, w - 1, h - 1], radius=55, fill=WHITE)
+    if kind == 'comment':
+        _comment_icon(d, 64, 54, 26, BLUE)
+    else:
+        _save_icon(d, 64, 55, 28, BLUE)
+    draw_text(d, (112, 68), text.upper(), f, INK, 2)
+    return img
+
+
+def label_lines(lines_runs, w=None, pad=34, fill=None):
+    """Sprite com linhas ricas empilhadas (sem fundo, ou fundo arredondado)."""
+    sp = [render_line(r)[0] for r in lines_runs]
+    ww = max(s.width for s in sp); hh = sum(s.height for s in sp) - 30 * (len(sp) - 1)
+    W_ = w or ww + pad * 2; H_ = hh + pad
+    img = Image.new('RGBA', (W_, H_), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    if fill:
+        d.rounded_rectangle([0, 0, W_ - 1, H_ - 1], radius=28, fill=fill)
+    y = pad // 2
+    for s in sp:
+        img.alpha_composite(s, ((W_ - s.width) // 2, int(y))); y += s.height - 30
+    return img
