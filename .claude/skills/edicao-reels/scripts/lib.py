@@ -243,13 +243,14 @@ class Combo(Elem):
     def __init__(self, t0, t1, lines, cy=SUB_Y, lead=-14, bg=None, shadow=True, maxw=800):
         super().__init__(t0, t1)
         self.lines = lines; self.cy = cy; self.lead = lead; self.shadow = shadow
-        self.sprites = []
+        self.sprites = []; self.scales = []
         for ln in lines:
             img, b = render_line(ln[1])
+            k = 1.0
             if img.width > maxw:
                 k = maxw / img.width
                 img = img.resize((int(img.width * k), int(img.height * k)), Image.LANCZOS)
-            self.sprites.append((img, b))
+            self.sprites.append((img, b)); self.scales.append(k)
         tot = sum(s[0].height for s in self.sprites) + lead * (len(self.sprites) - 1)
         self.ys = []
         y = cy - tot / 2
@@ -279,6 +280,9 @@ class Combo(Elem):
                         if left <= 0: break
                         pr.append((txt[:left], st)); left -= len(txt)
                     img, _ = render_line(pr)
+                    sk = self.scales[k]
+                    if sk < 1:  # mesma escala da linha completa (não vaza da grade)
+                        img = img.resize((max(1, int(img.width * sk)), max(1, int(img.height * sk))), Image.LANCZOS)
                     if self.shadow:
                         img = shadowed(img, 12, 160, (0, 4))[0]
                     cache[key] = img
@@ -897,7 +901,13 @@ def provision_fn(t0, t_fill0, t_fill1, t_pay, w=860):
 
 def bigline_card(runs_lines, w=860, pad=60, tag=True, top=66):
     """Card azul com linhas ricas centralizadas (para números/regras)."""
-    sprites = [render_line(r) for r in runs_lines]
+    sprites = []
+    for r in runs_lines:
+        s, b = render_line(r)
+        if s.width > w - 40:  # frase longa: reduz para caber no card
+            k = (w - 40) / s.width
+            s = s.resize((int(s.width * k), int(s.height * k)), Image.LANCZOS)
+        sprites.append((s, b))
     hh = sum(s[0].height for s in sprites) - 18 * (len(sprites) - 1)
     h = hh + pad + top + 4
     img, d = card_base(w, h, tag=tag)
