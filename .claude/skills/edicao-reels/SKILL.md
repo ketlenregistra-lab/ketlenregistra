@@ -24,38 +24,50 @@ de como cada recurso foi usado. Leia um exemplo antes de escrever um vídeo novo
 6. **Legenda acompanhando a fala em todos os vídeos**, menos onde ela pedir silêncio
    (ex.: reação/expressão da pessoa numa trend) e onde houver combo/tela preta.
 
-## Efeitos sonoros (preferência dela)
+## Efeitos sonoros (preferência dela — atualizado dez/2026)
+
+**Use os sons DELA** (em `assets/sfx/`, copie para `sfx/` do projeto): `clique1.wav`, `clique2.wav`
+e `keyboard.wav`. Ela NÃO quer os sons sintéticos (`click`, `pop`, `key`, `notify`, `ding`, `whoosh`):
+"todo mundo que edita no Claude usa, fica muito comum".
 
 | Situação | Som |
 |---|---|
-| Card / caixinha / pílula / item de lista aparecendo | `click` (ou `pop`) — **ela AMA clique/pop** |
-| Cada linha de combinação de fontes surgindo | `click` |
-| Texto que aparece letra por letra / caixinha digitada | `key` por caractere (`type_keys()`) — som de teclado |
-| Números contando (12 anos, 200 empresas) | `count` |
-| Zoom em que ela se aproxima da câmera | `swish` |
-| Abertura de tela preta importante | `impact` baixo (0.4) ou `click` |
-| Comentário / CTA | `notify` |
+| Card / bloco / gráfico / pílula / item aparecendo | `clique1` |
+| Cada linha de combinação de fontes surgindo | `clique1` |
+| Marcar item do checklist | `clique2` (e SÓ na marcação — nada quando o card aparece) |
+| Texto digitado letra por letra | `type_keys()` → `keyboard.wav` cobrindo o tempo da digitação (sem clique extra antes) |
+| Números girando | `count` **baixo (0.25)** — ela achou alto, competindo com a voz |
+| Falar de preço/dinheiro | `money` baixo (0.35) |
+| Música de fundo (ex.: Natal) | `render(..., music=(wav, 0.10))` — `musica_natal.py` gera "Noite Feliz" (domínio público) |
 
-**Não usar:** som de "digitação" genérico quando o texto aparece todo de uma vez (use só `click`),
-`whoosh`/`riser`/`ding` em sequência de palavras — ela achou "som de suspense". Na dúvida: `click`.
+**Um som por evento.** Nunca dois sons no mesmo elemento. Momento sem elemento novo = sem som
+(ex.: zoom em "isso a gente faz junto" fica mudo).
 
 ## Tipografia e combinações
 
-- Duas fontes da marca (Julia: **Montserrat** + **Playfair Display**). Montserrat em caixa alta
-  pequena com tracking (`M(...)`) + Playfair grande, normal ou itálico (`P(..., it=True)`).
-- **Linhas juntas**: `lead=-44` a `-50` nos combos sobre o vídeo (ela reclamou de linhas distantes).
-  Centro `cy=1320–1360`. 3 linhas → `cy≈1310–1330`.
-- Ganchos (0–3s) merecem combinações mais elegantes/maiores.
-- Frase que remete a algo acima/"agora" pode ir NA PAREDE acima da cabeça (`cy≈440`).
+- Duas fontes da marca (Julia: **Montserrat** + **Playfair Display**).
+- **SEMPRE 2 LINHAS**: linha de cima Montserrat caixa alta (pode ser fininha `w=300`) + linha de baixo
+  Playfair (normal/itálico). **Nunca 3 ou 4 linhas** ("fica muito feio", "fica desalinhado").
+  O resto da frase vai para a legenda normal em seguida.
+- **Onde**: combinação SEM gráfico na tela → **acima da cabeça** (`cy≈440`, parede vazia) e a legenda
+  daquele trecho fica bloqueada (não duplicar o texto). Com gráfico no topo → no peito, mais baixo
+  (`cy 1340–1370`). Pode dividir: parte de cima acima da cabeça e a palavra-chave no peito
+  (ex.: "Se eu fosse fechar o ano da minha" em cima, "empresa" embaixo).
+- **Linhas juntas**: `lead=-46` a `-56`; a linha de baixo menor quando a de cima é o título.
+- Legendas comuns: se o enquadramento deixa o queixo baixo, desça (`Subtitles(..., y=1385)`).
+- Palavra-chave técnica (CBS, IBS, ICMS, Selic, IPCA, MEI, %, anos) → `Subtitles(..., hl={...})` com
+  fundo vermelho (roupa escura) ou azul (roupa vermelha).
+- Palavra de efeito numa trend ("Não.", "Seja esse.") → Playfair itálico grande com `{'anim': 'pop'}` + clique.
+- "Divos," / saudação no início → aparece escrita (Playfair itálico) acima da cabeça.
 - **Cor**: texto vermelho nunca sobre roupa vermelha (fica ilegível) → use branco/itálico.
-- Legenda comum: Montserrat SemiBold 52 branca com sombra suave, 2–4 palavras por bloco,
-  palavra ainda não falada transparente.
 
 ## Telas pretas (BlackCard)
 
-Frase-chave do vídeo em tela preta, linhas surgindo no tempo da fala, destaque em vermelho.
-Para "começa antes"-style: animação máquina de escrever →
-`(t, runs, {'type': (t_ini, t_fim)})` + `type_keys(t_ini, t_fim, 'texto', 0.5)`.
+Frase-chave do vídeo em tela cheia, linhas surgindo no tempo da fala, `clique1` por linha.
+- Fundo pode variar: preto; **branco com letras azuis e destaque vermelho** (`color=(255,255,255)`);
+  ou a cor da roupa dela (`color=WINE`) com letras brancas.
+- Animações de entrada variadas por linha: `{'anim': 'left'}`, `{'anim': 'pop'}`, `{'type': (t0, t1)}`.
+- Frases importantes podem ser maiores (Montserrat 42 / Playfair 120+).
 
 ## Cards e gráficos (cores da marca: azul `BLUE`, vermelho `RED`, branco)
 
@@ -70,8 +82,17 @@ pergunta do Instagram, aceita `nchars` para digitar), `comment_img`, `input_bar_
   (dia circulado, número). Tamanho: calendário `maxh≈380–430` (ela pediu menores que 540).
 - Card com TEXTO para ler atrás da cabeça: reduza (`maxh 255–320`) e, se a cabeça ainda tapar,
   zoom `'top'` 1.1–1.15 para descer a pessoa. Confira no check.
-- Tag "JULIA ROQUE // CONTADORA": ela pediu para TIRAR nos cards de número (`tag=False`) e deixar
-  os cards compactos (sem espaço sobrando em volta do título).
+- **Sem "JULIA ROQUE // CONTADORA"** em nenhum card (já é o padrão: `card_base(tag=False)`). Cards compactos.
+- **Cor dos cards combina com a ocasião/roupa**: `THEME['card'] = (150, 20, 42)` (vinho/vermelho da blusa)
+  no vídeo de Natal; azul da marca no resto.
+- **CTA** ("Salva esse vídeo", "Qual pesa mais?", "O que 2026 te ensinou?"): **só o texto** em caixa alta
+  (`text_label()`), sem pílula branca, sem borda e sem ícone.
+- Números da economia: `number_fn` (gira com vírgula: 13,75%, 4,63%, 0,1%) e `stats_fn` (comparação
+  ex.: salário mínimo R$ 1.621 → R$ 1.741 = +R$ 120 / 7,4%). Pesquise o valor atual quando pedir
+  "quanto está hoje". Fonte pequena no card (Banco Central, IBGE).
+- Outros: `replace_fn` (impostos que saem riscados → imposto novo), `months_fn` (pior mês),
+  `icon_pill_img('comment', ...)` (ícone de comentário do Instagram — usar só se ela pedir ícone).
+- Um elemento sai quando o próximo entra (não empilhar combinação em cima de card).
 - Mostre o elemento no MOMENTO em que a pessoa fala dele (ex.: calendário do CTA só em
   "vai me ligar dia 29"), nunca antes.
 - Valores de gráfico inventados = avisar a usuária que são ilustrativos.

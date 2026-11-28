@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS = 1080, 1920, 30
 SFX_GAIN = 0.55  # efeitos sempre por baixo da voz
+THEME = {'card': (11, 60, 158), 'accent': (227, 24, 35)}  # cor dos cards/pílulas (pode virar o vermelho da roupa)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('EDIT_ROOT', os.getcwd())  # pasta do projeto de edição (src/, wav/, sfx/, out/)
 FONTDIR = os.path.expanduser('~/.fonts')
@@ -293,11 +294,20 @@ class Combo(Elem):
                     img = img.copy(); img.putalpha(img.split()[3].point(lambda v: int(v * a)))
                 canvas.alpha_composite(img, (int(x0), int(y - spr.height / 2)))
             else:
-                paste_anim(canvas, spr, W / 2, y, t, ta, self.t1, mode='up', dur=0.3)
+                paste_anim(canvas, spr, W / 2, y, t, ta, self.t1, mode=(opt or {}).get('anim', 'up'), dur=0.3 if (opt or {}).get('anim', 'up') != 'pop' else 0.4)
 
 
-def type_keys(t0, t1, text, vol=0.35):
-    """Lista de SFX de tecla, uma por caractere visível."""
+def type_keys(t0, t1, text, vol=0.6, clip='keyboard', clip_len=1.40):
+    """Som de teclado da usuária ('keyboard.wav') cobrindo exatamente o tempo da digitação."""
+    out, t = [], t0
+    while t < t1 - 0.05:
+        out.append((t, clip, vol, min(clip_len, t1 - t)))
+        t += clip_len
+    return out
+
+
+def _type_keys_sintetico(t0, t1, text, vol=0.35):
+    """(antigo) uma tecla sintética por caractere."""
     chars = [c for c in text if c != ' ']
     n = max(len(text), 1)
     out = []
@@ -327,7 +337,8 @@ class BlackCard(Elem):
 
 
 # ---------- cards gráficos (faixa da parede, acima da cabeça)
-def card_base(w, h, fill=BLUE, radius=30, tag=True):
+def card_base(w, h, fill=None, radius=30, tag=False):
+    fill = fill or THEME['card']
     img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, fill=fill)
@@ -647,7 +658,7 @@ def steps_fn(items, times, t0, w=880, arrows=True, gapx=50, last_red=True, red=N
                 if p > 0:
                     a = int(255 * p)
                     last = (i in red) if red is not None else (last_red and i == len(items) - 1)
-                    d.rounded_rectangle([x, y + (1 - p) * 20, x + iw, y + 72 + (1 - p) * 20], radius=36, fill=(RED if last else BLUE) + (a,))
+                    d.rounded_rectangle([x, y + (1 - p) * 20, x + iw, y + 72 + (1 - p) * 20], radius=36, fill=(THEME['accent'] if last else THEME['card']) + (a,))
                     draw_text(d, (x + 28, y + 49 + (1 - p) * 20), it.upper(), f, (255, 255, 255, a), 2)
                     if j > 0 or r > 0:
                         pass
@@ -737,12 +748,15 @@ def render(name, src, elems, zooms, sfx, out, dur=None, preview=None, music=None
     filt = ['[0:a]aresample=48000,volume=1.0[a0]']
     labels = ['[a0]']
     k = 1
-    for (t, name_, vol) in sfx:
+    for item in sfx:
+        t, name_, vol = item[:3]
+        dur_ = item[3] if len(item) > 3 else None
         if not (t_start <= t < t_end):
             continue
         inputs += ['-i', os.path.join(ROOT, 'sfx', name_ + '.wav')]
         ms = int((t - t_start) * 1000)
-        filt.append(f'[{k}:a]aresample=48000,volume={vol * SFX_GAIN:.3f},adelay={ms}|{ms}[s{k}]')
+        trim = f'atrim=0:{dur_:.3f},afade=t=out:st={max(dur_ - 0.08, 0):.3f}:d=0.08,' if dur_ else ''
+        filt.append(f'[{k}:a]aresample=48000,{trim}volume={vol * SFX_GAIN:.3f},adelay={ms}|{ms}[s{k}]')
         labels.append(f'[s{k}]'); k += 1
     if music:
         mpath, mvol = music
@@ -838,7 +852,7 @@ def tag_list_fn(title, items, times, t0, tag='URGENTE', w=860, title_it=None):
     return fn, h
 
 
-def stats_fn(stats, t0, w=860, title=None, tag=True):
+def stats_fn(stats, t0, w=860, title=None, tag=False):
     """stats: lista de (valor_num, prefixo, sufixo, rótulo, t_abs). Conta de 0 até o valor."""
     h = (300 if not title else 360) - (0 if tag else 46)
     n = len(stats)
@@ -899,7 +913,7 @@ def provision_fn(t0, t_fill0, t_fill1, t_pay, w=860):
     return fn, h
 
 
-def bigline_card(runs_lines, w=860, pad=60, tag=True, top=66):
+def bigline_card(runs_lines, w=860, pad=60, tag=False, top=66):
     """Card azul com linhas ricas centralizadas (para números/regras)."""
     sprites = []
     for r in runs_lines:
@@ -1060,3 +1074,9 @@ def label_lines(lines_runs, w=None, pad=34, fill=None):
     for s in sp:
         img.alpha_composite(s, ((W_ - s.width) // 2, int(y))); y += s.height - 30
     return img
+
+
+def text_label(text, size=34, color=WHITE):
+    """Só o texto em destaque (caixa alta, sem fundo e sem ícone), com sombra suave."""
+    img, _ = render_line([(text, dict(fam='ms', w=800, size=size, track=3, color=color, upper=True))])
+    return shadowed(img, 10, 170, (0, 3))[0]

@@ -26,3 +26,12 @@ for i,s in enumerate(times):
 tt=t(0.12); k=np.sin(2*np.pi*2600*tt)*np.exp(-tt*35); p=int(0.88*SR); x[p:p+len(k)]+=k[:len(x)-p]
 save('count',x,0.8)
 print('ok')
+# dinheiro: moedinhas tilintando (discreto)
+x=np.zeros(int(SR*0.7)); r2=np.random.default_rng(5)
+for i in range(6):
+    s=int(SR*(i*0.07+r2.uniform(0,0.02))); tt=t(0.35)
+    f0=r2.uniform(2600,4200)
+    k=(np.sin(2*np.pi*f0*tt)+0.6*np.sin(2*np.pi*f0*2.76*tt)+0.3*np.sin(2*np.pi*f0*5.4*tt))*np.exp(-tt*14)
+    x[s:s+len(k)]+=k[:len(x)-s]*(1-i*0.1)
+save('money',x,0.8)
+print('money ok')
