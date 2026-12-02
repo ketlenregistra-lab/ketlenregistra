@@ -38,7 +38,7 @@ preparar_imagem("chupeta_plantada.png", "img_plantada.png", 500, raio=34, borda=
 preparar_imagem("chupeta_baloes.png", "img_baloes.png", 470, raio=34, borda=0)
 imagens = [(86.78, 93.05, "img_plantada.png", (W - 500) // 2, 275),
            (98.48, 105.05, "img_baloes.png", (W - 470) // 2, 275),
-           (42.20, 48.56, "ceu_da_boca.png", 0, 0)]
+           (42.20, 48.56, "ceu_da_boca_novo.png", 0, 0)]
 sfx += [("clique_caneta", 86.78), ("clique_caneta", 98.48), ("clique_caneta", 42.20)]
 
 zooms = [("seco", 18.90, 22.20, 1.12), ("seco", 59.30, 62.72, 1.15), ("suave", 66.7, 72.9, 1.10),
