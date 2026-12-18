@@ -36,3 +36,18 @@ ela passa a ser usada no lugar.
   (mesmo formato da gravação do iPhone 14 Pro).
 
 As fontes desta pasta são do Google Fonts, sob a SIL Open Font License (arquivos `OFL-*.txt`).
+
+## Tipos de legenda acrescentados (dez/2026)
+
+| Tipo | Como é | Quando usar | Som |
+|---|---|---|---|
+| **Combinação** (`combos`) | Linha branca grossa (Poppins Bold 64) + linha amarela manuscrita logo abaixo (La Belle Aurore), escrita em sincronia com a fala | Frase-chave que merece as duas tipografias juntas | clique na branca + giz na amarela |
+| **Palavra a palavra** (`pops`) | Palavras em caixa alta, brancas, Montserrat ExtraBold 80, empilhadas, uma de cada vez | Listas curtas de sintomas / sinais | um clique por palavra |
+
+Outras opções do `compose_v2.py`:
+- `"fade_out": false` — termina o vídeo normal, sem escurecer. Usar quando dois vídeos do mesmo lote terminariam igual.
+- `"smooth": [t1, t2]` — conserta corte seco deixado na edição do cliente: troca os quadros em volta do corte por uma dissolvência curta, sem mudar a duração nem o áudio.
+- `hands` aceita um 4º item com o nº de palavras faladas a que a escrita amarela se sincroniza, quando o texto exibido tem mais palavras que o falado.
+
+### Vídeo institucional com fotos (`bin/natal2.py`)
+Fotos da clínica em tela cheia (recorte 9:16, leve push-in), tratadas para a paleta dela (um pouco menos saturadas, mais quentes), com escurecimento de baixo para o texto ler. Texto em creme + palavra-chave em dourado manuscrito. Uma cena em cartão sobre o fundo creme para foto horizontal, e fecho tipográfico Be Dent / ODONTOLOGIA. Renderizado em 1080x1920, porque as fotos de origem não têm resolução para 4K.
