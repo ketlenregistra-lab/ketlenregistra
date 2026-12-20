@@ -51,3 +51,11 @@ Outras opções do `compose_v2.py`:
 
 ### Vídeo institucional com fotos (`bin/natal2.py`)
 Fotos da clínica em tela cheia (recorte 9:16, leve push-in), tratadas para a paleta dela (um pouco menos saturadas, mais quentes), com escurecimento de baixo para o texto ler. Texto em creme + palavra-chave em dourado manuscrito. Uma cena em cartão sobre o fundo creme para foto horizontal, e fecho tipográfico Be Dent / ODONTOLOGIA. Renderizado em 1080x1920, porque as fotos de origem não têm resolução para 4K.
+
+### Institucional com clipes e sem voz (`bin/natal3.py`)
+Versão aprovada do vídeo de fim de ano: seis clipes da Dra. Gabi tirados dos brutos (momentos em que ela não está falando, achados por nível de áudio adaptativo), 4,1 s cada, com o LUT de cor de cada ambiente, sem áudio original.
+
+- Um título por clipe, no estilo de legenda dela: bloco branco grosso (Poppins Bold 62) com a última palavra em amarelo manuscrito (La Belle Aurore 96) **na mesma linha**, escrita da esquerda para a direita. `/` no texto força quebra de linha.
+- Bloco centralizado em y = 0,595 da altura — na altura do peito, longe do rosto.
+- Clima de Natal sem apelação: luz dourada desfocada (bokeh) em movimento lento, leve aquecimento e vinheta, e uma batidinha de brilho a cada corte.
+- Música original escrita no próprio script: sinos de celesta sobre pad quente em Fá, com guizo suave marcando o tempo.
