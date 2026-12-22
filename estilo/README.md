@@ -59,3 +59,12 @@ Versão aprovada do vídeo de fim de ano: seis clipes da Dra. Gabi tirados dos b
 - Bloco centralizado em y = 0,595 da altura — na altura do peito, longe do rosto.
 - Clima de Natal sem apelação: luz dourada desfocada (bokeh) em movimento lento, leve aquecimento e vinheta, e uma batidinha de brilho a cada corte.
 - Música original escrita no próprio script: sinos de celesta sobre pad quente em Fá, com guizo suave marcando o tempo.
+
+#### Como escolher os trechos (v4)
+Os clipes não são escolhidos no olho: `bin/smilescan.py` passa o detector de expressão facial (MediaPipe FaceLandmarker) pelo bruto inteiro a 3 quadros por segundo e grava o quanto ela está sorrindo em cada instante. Depois é só procurar a janela de 4,1 s com sorriso alto do início ao fim (e boca fechada, sem desvio de cabeça) em cada bruto. Resolve de vez o "ela está com cara de triste".
+
+#### Olheiras
+`soften_circles()` no `natal3.py`: acha os dois olhos por landmark, monta uma elipse suave logo abaixo de cada um e **clareia só o que está mais escuro que a pele em volta** (`lift = blur - original`, só o positivo). A textura da pele, os cílios e as marquinhas ficam todos; some só a sombra. Força 0,62 — dá para subir ou descer sem perder naturalidade. As posições são suavizadas no tempo (média móvel) para não tremer.
+
+#### Música e clique
+A trilha do v4 é mais animada: glockenspiel sobre C–G–Am–F a 112 BPM, guizo nas colcheias, baixo pontuando e pad quente. O clique dela (`ref_click.wav`, -13 dB) entra em cada palavra amarela.
